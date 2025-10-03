@@ -5,8 +5,8 @@ import {verifyToken} from "../middleware/authmiddleware.js";
 const router = express.Router();
 
 //public routes
-router.post("/register", newUser);
-router.post("/", userLogin);
+router.post("/api/signup", newUser);
+router.get("/api/login", userLogin);
 
 //protected routes
 router.get("/all", verifyToken, getAllUsers);

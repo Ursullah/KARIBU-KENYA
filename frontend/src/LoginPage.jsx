@@ -1,32 +1,36 @@
 import React, { useState } from "react";
+import axios from "axios";
 import { Mail, Lock, Eye, EyeOff, Plane, Globe, User } from "lucide-react";
 
 const LoginPage = ({ onLogin }) => {
   const [isSignUp, setIsSignUp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
+    username: "",
     email: "",
     password: "",
-    fullName: "",
     confirmPassword: "",
   });
-  const [errors, setErrors] = useState({}); 
+  const [errors, setErrors] = useState({});
 
-  // Validation function
+  // Validation
   const validate = () => {
     let newErrors = {};
     let isValid = true;
 
-    // Email validation
-    if (!formData.email) {
+    if (isSignUp && !formData.username) {
+      newErrors.username = "Username is required";
+      isValid = false;
+    }
+
+    if (isSignUp && !formData.email) {
       newErrors.email = "Email is required";
       isValid = false;
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+    } else if (isSignUp && !/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = "Invalid email format";
       isValid = false;
     }
 
-    // Password validation
     if (!formData.password) {
       newErrors.password = "Password is required";
       isValid = false;
@@ -35,7 +39,6 @@ const LoginPage = ({ onLogin }) => {
       isValid = false;
     }
 
-    // Confirm password (only for sign-up)
     if (isSignUp) {
       if (!formData.confirmPassword) {
         newErrors.confirmPassword = "Please confirm your password";
@@ -50,40 +53,50 @@ const LoginPage = ({ onLogin }) => {
     return isValid;
   };
 
-  // Handle input changes
+  // Handle input change
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.id]: e.target.value });
   };
 
-  // Handle form submit
- const handleSubmit = async (e) => {
-  e.preventDefault();
+  // Submit handler
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
 
-  const endpoint = isSignUp ? "signup" : "login";
+    const endpoint = isSignUp
+      ? "http://localhost:5001/api/signup"
+      : "http://localhost:5001/api/login";
 
-  try {
-    const res = await fetch(`http://localhost:5000/${endpoint}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: formData.email,
-        password: formData.password,
-      }),
-    });
+    const payload = isSignUp
+      ? {
+          username: formData.username,
+          email: formData.email,
+          password: formData.password,
+        }
+      : {
+          emailOrUsername: formData.username, // use username for login
+          password: formData.password,
+        };
 
-    const data = await res.json();
+    try {
+      const res = await axios.post(endpoint, payload);
 
-    if (res.ok) {
-      alert(data.message);
-    } else {
-      alert(data.error);
+      if (res.status === 200 || res.status === 201) {
+        alert(res.data.message || "Success");
+        if (res.data.token) {
+          localStorage.setItem("token", res.data.token); // save JWT
+        }
+        if (onLogin) onLogin(res.data); // pass user + token up
+      }
+    } catch (error) {
+      console.error("Error:", error);
+      if (error.response) {
+        alert(error.response.data.message || "Something went wrong");
+      } else {
+        alert("Server error");
+      }
     }
-  } catch (error) {
-    console.error("Error:", error);
-    alert("Something went wrong");
-  }
-};
-
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-white text-black">
@@ -111,51 +124,57 @@ const LoginPage = ({ onLogin }) => {
             <p className="text-gray-600 text-sm">
               {isSignUp
                 ? "Start your journey with us today"
-                : "Sign in to continue your travel planning"}
+                : "Log in to continue your travel planning"}
             </p>
           </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
-            {isSignUp && (
-              <div className="space-y-2">
-                <label htmlFor="fullName" className="block text-sm font-medium text-gray-800">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-gray-500" />
-                  <input
-                    id="fullName"
-                    type="text"
-                    placeholder="Enter your full name"
-                    value={formData.fullName}
-                    onChange={handleChange}
-                    className="w-full pl-10 pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                    required={isSignUp}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Email */}
+            {/* Username (show in both signup + login) */}
             <div className="space-y-2">
-              <label htmlFor="email" className="block text-sm font-medium text-gray-800">
-                Email Address
+              <label htmlFor="username" className="block text-sm font-medium text-gray-800">
+                Username
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-3 h-4 w-4 text-gray-500" />
+                <User className="absolute left-3 top-3 h-4 w-4 text-gray-500" />
                 <input
-                  id="email"
-                  type="email"
-                  placeholder="Enter your email"
-                  value={formData.email}
+                  id="username"
+                  type="text"
+                  placeholder="Enter your username"
+                  value={formData.username}
                   onChange={handleChange}
                   className="w-full pl-10 pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
                   required
                 />
               </div>
-              {errors.email && <p className="text-red-500 text-sm">{errors.email}</p>}
+              {errors.username && (
+                <p className="text-red-500 text-sm">{errors.username}</p>
+              )}
             </div>
+
+            {/* Email (signup only) */}
+            {isSignUp && (
+              <div className="space-y-2">
+                <label htmlFor="email" className="block text-sm font-medium text-gray-800">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-gray-500" />
+                  <input
+                    id="email"
+                    type="email"
+                    placeholder="Enter your email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    className="w-full pl-10 pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
+                    required={isSignUp}
+                  />
+                </div>
+                {errors.email && (
+                  <p className="text-red-500 text-sm">{errors.email}</p>
+                )}
+              </div>
+            )}
 
             {/* Password */}
             <div className="space-y-2">
@@ -181,10 +200,12 @@ const LoginPage = ({ onLogin }) => {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              {errors.password && <p className="text-red-500 text-sm">{errors.password}</p>}
+              {errors.password && (
+                <p className="text-red-500 text-sm">{errors.password}</p>
+              )}
             </div>
 
-            {/* Confirm Password */}
+            {/* Confirm Password (only signup) */}
             {isSignUp && (
               <div className="space-y-2">
                 <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-800">
@@ -208,32 +229,14 @@ const LoginPage = ({ onLogin }) => {
               </div>
             )}
 
-            {/* Submit button */}
+            {/* Submit */}
             <button
               type="submit"
               className="w-full bg-black hover:bg-gray-800 text-white py-3 rounded-lg font-medium"
             >
-              {isSignUp ? "Create Account" : "Sign In"}
+              {isSignUp ? "Create Account" : "Log In"}
             </button>
           </form>
-
-          {/* Social login */}
-          <div className="mt-6">
-            <div className="flex items-center gap-4">
-              <div className="flex-1 h-px bg-gray-300" />
-              <span className="text-gray-500 text-sm">OR</span>
-              <div className="flex-1 h-px bg-gray-300" />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 mt-4">
-              <button className="flex items-center justify-center py-2 rounded-lg border border-gray-400 text-black hover:bg-gray-100">
-                Google
-              </button>
-              <button className="flex items-center justify-center py-2 rounded-lg border border-gray-400 text-black hover:bg-gray-100">
-                Facebook
-              </button>
-            </div>
-          </div>
 
           {/* Toggle login/signup */}
           <div className="mt-6 text-center">
@@ -244,19 +247,10 @@ const LoginPage = ({ onLogin }) => {
                 onClick={() => setIsSignUp(!isSignUp)}
                 className="text-black underline hover:text-gray-700"
               >
-                {isSignUp ? "Sign in" : "Sign up"}
+                {isSignUp ? "Sign In" : "Sign Up"}
               </button>
             </p>
           </div>
-
-          {/* Forgot password */}
-          {!isSignUp && (
-            <div className="mt-4 text-center">
-              <button type="button" className="text-sm text-black underline hover:text-gray-700">
-                Forgot your password?
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </div>
